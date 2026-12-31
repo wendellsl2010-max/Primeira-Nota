@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Primeira Nota</title>
+<meta name="claude:search" content="Aplicativo em português para aprender violão e piano do zero. Tem aulas progressivas, jogos de notas e acordes, metrônomo, afinador, teclado virtual, XP e conquistas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#eef1fb;--ink:#17204a;--card:#fff;--hi:#ffc53d;--ok:#12805c;--no:#c0364a;--line:#c8cfea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101433;--ink:#e9ecff;--card:#1b214a;--line:#39417a;--ok:#5fd6a8;--no:#ff8595}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101433;--ink:#e9ecff;--card:#1b214a;--line:#39417a;--ok:#5fd6a8;--no:#ff8595}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1rem 1rem 6rem;animation:in .25s}
+@keyframes in{from{opacity:0}}@media(prefers-reduced-motion:reduce){main{animation:none}}
+h1{font-size:2.1rem;line-height:1.1;margin:.3rem 0}h2{font-size:1.3rem;margin:1.4rem 0 .4rem}
+button,select,input{font:inherit;color:var(--ink)}
+button,select{cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:.7rem;padding:.55rem .8rem}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button.sel{background:var(--hi);border-color:var(--hi);color:#17204a}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0;align-items:center}
+.list{display:grid;gap:.5rem}.list button{text-align:left}
+.box{background:var(--card);border-radius:1rem;padding:1rem;margin:.6rem 0}
+progress{width:100%;accent-color:var(--hi)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;border:0;border-radius:0;font-size:.75rem;padding:.45rem 0;line-height:1.3}
+nav b{display:block;font-size:1.25rem}
+.piano{position:relative;display:flex;height:10rem;margin:.7rem 0}
+.piano button{padding:0 0 .4rem;border:1px solid #17204a;border-radius:0 0 .4rem .4rem;display:flex;align-items:flex-end;justify-content:center;touch-action:manipulation}
+.w{flex:1;background:#fff!important;color:#17204a!important}
+.b{position:absolute;width:8%;height:60%;background:#17204a!important;color:#fff!important}
+.piano button.on{background:var(--hi)!important}
+.msg{min-height:3rem;font-weight:700}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{display:block;width:10rem;max-width:100%;margin:auto;stroke:currentColor;fill:currentColor;font-size:13px}
+svg text{stroke:none;text-anchor:middle}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101433">
+<link rel="icon" href="icon-192.png">
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav" aria-label="Áreas"></nav>
+<script>
+const $=id=>document.getElementById(id);
+const N=['Dó','Dó♯','Ré','Ré♯','Mi','Fá','Fá♯','Sol','Sol♯','Lá','Lá♯','Si'];
+const today=()=>new Date().toLocaleDateString('sv');
+let S={ins:'violao',done:[],xp:0,rec:{},days:[],ex:0,sec:0,theme:'',day:'',dayN:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pn2'))||{});const b=+localStorage.getItem('best');if(b)S.rec.antigo=b}catch(e){}
+const save=()=>{try{localStorage.setItem('pn2',JSON.stringify(S))}catch(e){}};
+function act(xp){
+  const d=today();if(!S.days.includes(d))S.days.push(d);
+  if(S.day!==d){S.day=d;S.dayN=0}
+  S.xp+=xp;S.ex++;if(++S.dayN===15)S.xp+=30;save();
+}
+
+/* som */
+let ctx;
+function audio(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();return ctx}
+function play(m,t=0,len=1.2){
+  try{const c=audio(),o=c.createOscillator(),g=c.createGain(),s=c.currentTime+t;
+  o.type='triangle';o.frequency.value=440*2**((m-69)/12);
+  g.gain.setValueAtTime(.22,s);g.gain.exponentialRampToValueAtTime(.001,s+len);
+  o.connect(g).connect(c.destination);o.start(s);o.stop(s+len)}catch(e){}
+}
+
+/* acordes: casas e dedos da 6ª à 1ª corda */
+const C={'Mi menor':['022000','023000'],'Lá menor':['x02210','002310'],'Mi':['022100','023100'],'Lá':['x02220','001230'],'Ré':['xx0232','000132'],'Dó':['x32010','032010'],'Sol':['320003','210003'],'Fá (simplificado)':['xx3211','003211'],'Ukulele: Dó':['0003','0003'],'Ukulele: Lá menor':['2000','2000'],'Ukulele: Fá':['2010','2010'],'Ukulele: Sol':['0232','0132'],'Mi 5':['022xxx','012000'],'Sol 5':['355xxx','134000']};
+const open=[40,45,50,55,59,64];
+const strum=n=>[...C[n][0]].forEach((f,i)=>f!=='x'&&play((C[n][0].length===4?[67,60,64,69]:open)[i]+ +f,i*.05,1.6));
+function diagram(n,label=true){
+  const[f,d]=C[n],q=f.length;let s='';
+  for(let i=0;i<q;i++)s+=`<path d="M${20+i*20} 30V150"/><text x="${20+i*20}" y="172">${q-i}</text>`;
+  for(let j=0;j<5;j++)s+=`<path d="M20 ${30+j*30}H${20*q}" stroke-width="${j?1:5}"/>${j?`<text x="7" y="${20+j*30}">${j}</text>`:''}`;
+  [...f].forEach((v,i)=>{const x=20+i*20;
+    s+=+v?`<circle cx="${x}" cy="${15+v*30}" r="9"/><text x="${x}" y="${19+v*30}" style="fill:var(--card)">${d[i]}</text>`:`<text x="${x}" y="20">${v==='x'?'×':'○'}</text>`});
+  return`<svg viewBox="0 0 ${20+20*q} 178" role="img" aria-label="${label?'Acorde '+n:'Diagrama de acorde'}">${s}</svg>`;
+}
+const staff=`<svg viewBox="0 0 160 90" style="width:16rem" role="img" aria-label="Pauta com Dó, Mi e Sol">${[20,32,44,56,68].map(y=>`<path d="M5 ${y}H155"/>`).join('')}<path d="M30 80h24"/>${[[42,80,'Dó'],[85,68,'Mi'],[128,56,'Sol']].map(([x,y,t])=>`<ellipse cx="${x}" cy="${y}" rx="8" ry="5.5"/><text x="${x}" y="12">${t}</text>`).join('')}</svg>`;
+
+function piano(el,press,base=60){
+  el.className='piano';el.innerHTML='';let w=0;const keys={};
+  for(let m=base;m<=base+12;m++){
+    const k=document.createElement('button'),sh=N[m%12].includes('♯');
+    k.className=sh?'b':'w';k.setAttribute('aria-label',N[m%12]);
+    if(sh)k.style.left=(w*12.5-4)+'%';else{w++;k.textContent=N[m%12]}
+    k.onclick=()=>{play(m);flash(k);press&&press(m)};keys[m]=k;el.append(k);
+  }
+  return keys;
+}
+const flash=(k,ms=350)=>{k.classList.add('on');setTimeout(()=>k.classList.remove('on'),ms)};
+
+/* aulas: título, explicação, exercício, pergunta, certa, errada, errada, ilustração */
+const L={violao:[
+['Conhecendo o violão','O violão faz som quando as cordas vibram. O corpo de madeira amplifica essa vibração. Destros costumam apoiar o braço do violão à esquerda e tocar as cordas com a mão direita.','Toque uma corda solta e escute até o som sumir.','O que produz o som?','A vibração das cordas','As tarraxas girando','A cor da madeira'],
+['As partes do violão','Cabeça com tarraxas (afinam), braço com trastes (as barrinhas de metal), casas (espaços entre os trastes), corpo, boca (o furo) e cavalete (prende as cordas).','Aponte cada parte no seu violão e diga o nome.','O que é uma casa?','O espaço entre dois trastes','A caixa onde se guarda','O furo do corpo'],
+['As seis cordas','Da mais grossa para a mais fina: 6ª Mi, 5ª Lá, 4ª Ré, 3ª Sol, 2ª Si, 1ª Mi. A 1ª é a mais fina, que fica embaixo quando você segura o violão.','Toque da 6ª à 1ª dizendo os nomes.','Qual é a 5ª corda?','Lá','Ré','Si','strings'],
+['Aprendendo a afinar','Afinar é ajustar a altura de cada corda girando a tarraxa. Se o som está grave demais, aperte devagar. Se está agudo, afrouxe. Vá aos poucos para não arrebentar.','Use o Afinador em Praticar ou compare com os sons abaixo.','A corda está grave. O que fazer?','Apertar devagar','Afrouxar','Bater mais forte','strings'],
+['Postura do corpo e das mãos','Sente-se na ponta da cadeira, coluna reta e ombros soltos. Apoie o violão na perna. O polegar esquerdo fica atrás do braço, e os dedos arqueados apertam com a ponta, perto do traste.','Segure por 2 minutos sem levantar os ombros.','Onde apertar a corda?','Perto do traste, sem ficar em cima dele','No meio de duas casas, com o dedo deitado','Sobre o cavalete'],
+['A numeração dos dedos','Na mão que aperta: 1 indicador, 2 médio, 3 anelar, 4 mínimo. O polegar não recebe número nos acordes básicos.','Aperte as casas 1, 2, 3 e 4 da 6ª corda, um dedo por casa.','Qual é o dedo 3?','Anelar','Médio','Mínimo'],
+['Primeiros acordes','Acorde é o som de três ou mais notas diferentes juntas. Comece com Mi menor (dedos 2 e 3) e Lá menor. No diagrama, ○ é corda solta e × não se toca.','Monte o acorde e toque corda por corda, sem abafar.','O que significa × no diagrama?','Não tocar essa corda','Tocar solta','Apertar com força','Mi menor'],
+['Troca entre acordes','Entre Mi menor e Lá menor, os dedos 2 e 3 mantêm o mesmo desenho: descem juntos uma corda, e o dedo 1 entra na 2ª corda. Mova os dedos em bloco, devagar.','Use o treino de troca em Praticar.','O que priorizar no começo?','Troca limpa e devagar','Velocidade máxima','Olhar só a mão direita','Lá menor'],
+['Ritmos e batidas','O tempo é o pulso da música. Conte 1, 2, 3, 4 e faça uma batida para baixo em cada número. Depois acrescente para cima no “e”: 1 e 2 e.','Toque com o metrônomo em 60 BPM.','Para que serve o metrônomo?','Manter o pulso regular','Afinar as cordas','Aumentar o volume'],
+['Primeiras músicas','Frère Jacques, uma melodia tradicional, pode ser acompanhada do começo ao fim com um único acorde: Dó. Cante e marque quatro batidas por compasso (grupo de tempos).','Cante e acompanhe sem parar, mesmo se errar.','Quantos acordes este acompanhamento usa?','Um','Quatro','Seis','Dó'],
+['Coordenação','No exercício 1-2-3-4, aperte uma casa por dedo em cada corda, alternando a mão direita entre indicador e médio.','Suba da 6ª à 1ª corda em 50 BPM.','Quais dedos da direita se alternam?','Indicador e médio','Polegar e mínimo','Só o polegar'],
+['Rumo à pestana','Pestana é quando um dedo aperta várias cordas. O Fá simplificado usa uma pequena pestana com o dedo 1 nas duas cordas mais finas.','Treine só a pestana até as duas cordas soarem.','O que é pestana?','Um dedo apertando várias cordas','Uma batida rápida','Uma corda solta','Fá (simplificado)']],
+piano:[
+['Conhecendo o piano','Cada tecla produz uma altura. Para a esquerda os sons são mais graves (grossos) e para a direita, mais agudos (finos).','Toque as teclas da esquerda para a direita.','Para a direita o som fica…','Mais agudo','Mais grave','Igual','keys'],
+['Identificando as teclas','As teclas pretas aparecem em grupos de duas e de três. Esse desenho é o seu mapa para se localizar.','Ache todos os grupos de duas pretas.','Como as pretas se agrupam?','De duas e de três','De quatro em quatro','Sem padrão','keys'],
+['Os nomes das notas','O Dó é a branca logo à esquerda do grupo de duas pretas. Seguindo: Dó, Ré, Mi, Fá, Sol, Lá, Si.','Toque e fale cada nome.','Que nota vem depois do Mi?','Fá','Ré','Sol','keys'],
+['As notas se repetem','Depois do Si vem outro Dó, mais agudo. A distância entre um Dó e o próximo se chama oitava. As pretas são sustenidos (♯, meio tom acima) ou bemóis (♭, meio tom abaixo).','Toque os dois Dós e compare.','O que é uma oitava?','A distância até a próxima nota de mesmo nome','Um grupo de oito pianos','Uma tecla preta','keys'],
+['Posição dos dedos','Nas duas mãos: 1 polegar, 2 indicador, 3 médio, 4 anelar, 5 mínimo. Mantenha os dedos curvos e o pulso na altura das teclas.','Com a direita, toque Dó a Sol usando 1 a 5.','Qual número é o polegar?','1','5','3','keys'],
+['Sua primeira escala','Escala é uma sequência de notas em ordem. Dó maior usa só brancas. Dedos da direita subindo: 1 2 3, passe o polegar por baixo, 1 2 3 4 5.','Suba a escala devagar.','Depois do Mi, que dedo toca o Fá na direita?','1','4','5','keys'],
+['Primeiros acordes','O acorde de Dó maior tem Dó, Mi e Sol, tocados juntos com os dedos 1, 3 e 5 da direita.','Toque as três separadas e depois juntas.','Quais notas formam Dó maior?','Dó, Mi e Sol','Dó, Ré e Mi','Dó, Fá e Si','keys'],
+['Juntando as mãos','A esquerda segura um Dó grave enquanto a direita toca Dó Ré Mi. Aprenda cada mão sozinha antes.','Junte bem devagar.','Como começar?','Cada mão separada','As duas em alta velocidade','Só pela esquerda','keys'],
+['Leitura musical básica','A pauta tem cinco linhas. Na clave de sol, o Dó central fica numa linha extra abaixo, o Mi na 1ª linha e o Sol na 2ª (contando de baixo).','Aponte cada nota e toque-a.','Onde fica o Sol na clave de sol?','Na 2ª linha','Na 5ª linha','Abaixo da pauta','staff'],
+['Primeiras músicas','Ode à Alegria, de Beethoven: Mi Mi Fá Sol, Sol Fá Mi Ré, Dó Dó Ré Mi, Mi Ré Ré.','Toque um trecho de cada vez.','Com que nota a melodia começa?','Mi','Dó','Sol','keys'],
+['Independência das mãos','A esquerda toca notas longas (um Dó a cada 4 tempos) e a direita uma nota por tempo.','Pratique com metrônomo em 50 BPM.','Quantas notas a direita toca por nota da esquerda?','Quatro','Uma','Oito','keys'],
+['Inversões de acordes','Inverter é mudar qual nota fica embaixo: Dó-Mi-Sol, Mi-Sol-Dó, Sol-Dó-Mi. O acorde continua sendo Dó maior e as trocas ficam mais suaves.','Toque as três posições.','Ao inverter, o acorde…','Continua o mesmo','Vira outro acorde','Perde uma nota','keys']],
+ukulele:[
+['Conhecendo o ukulele','É um instrumento pequeno de quatro cordas. Apoie o corpo contra o peito com o antebraço direito e segure o braço com a mão esquerda. Toque perto de onde o braço encontra o corpo.','Segure e toque as cordas soltas com o polegar.','Quantas cordas tem o ukulele?','Quatro','Seis','Cinco'],
+['As quatro cordas','Da 4ª à 1ª: Sol, Dó, Mi, Lá. Na afinação mais comum, a 4ª (Sol) é aguda, e não a mais grave.','Toque cada som e afine a corda por comparação.','Qual é a 3ª corda?','Dó','Mi','Sol',[67,60,64,69]],
+['Acorde de Dó','Use o dedo 3 (anelar) na 3ª casa da 1ª corda. As outras ficam soltas.','Toque corda por corda até todas soarem limpas.','Em que casa fica o dedo no Dó?','Terceira','Primeira','Quinta','Ukulele: Dó'],
+['Acorde de Lá menor','Coloque o dedo 2 (médio) na 2ª casa da 4ª corda.','Alterne devagar entre Lá menor e Dó.','Que corda se aperta no Lá menor?','A 4ª','A 1ª','A 2ª','Ukulele: Lá menor'],
+['Acorde de Fá','A partir do Lá menor, acrescente o dedo 1 na 1ª casa da 2ª corda.','Alterne entre Lá menor e Fá sem tirar o dedo 2.','Que dedo se acrescenta ao Lá menor?','O 1, indicador','O 4, mínimo','O polegar','Ukulele: Fá'],
+['Primeira batida','Conte 1, 2, 3, 4 e passe o indicador para baixo em cada tempo. Junte Dó, Lá menor, Fá e Sol, um compasso cada.','Comece em 60 BPM.','Quantas batidas por compasso neste exercício?','Quatro','Duas','Oito','Ukulele: Sol']],
+baixo:[
+['Conhecendo o baixo','O baixo elétrico dá a base grave da música e marca o ritmo junto com a bateria. Normalmente tem quatro cordas e usa amplificador.','Ouça uma música e tente seguir só o baixo.','Qual é o papel principal do baixo?','Base grave e ritmo','Notas muito agudas','Marcar só o final'],
+['As quatro cordas','Da mais grossa à mais fina: Mi, Lá, Ré, Sol. Os sons abaixo estão uma oitava acima, para serem ouvidos no celular.','Toque e diga os nomes.','Qual é a corda mais grossa?','Mi','Sol','Ré',[40,45,50,55]],
+['Mão direita','Apoie o polegar no captador e puxe as cordas alternando indicador e médio.','Toque a corda Mi solta, contando 1, 2, 3, 4.','Que dedos se alternam?','Indicador e médio','Polegar e mínimo','Anelar e mínimo'],
+['Notas na corda Mi','Na 4ª corda: solta é Mi, 1ª casa Fá, 3ª casa Sol, 5ª casa Lá.','Toque Mi, Fá, Sol, Lá e volte.','Que nota está na 3ª casa da corda Mi?','Sol','Fá','Lá'],
+['A nota fundamental','A fundamental é a nota que dá nome ao acorde. Tocar a fundamental no tempo 1 já acompanha muitas músicas.','Toque Sol por 4 tempos e Lá por 4.','Num acorde de Sol, qual é a fundamental?','Sol','Si','Ré'],
+['Primeira linha de baixo','Toque quatro vezes cada fundamental: Mi (solta), Sol (3ª casa) e Lá (5ª casa), na corda Mi.','Use o metrônomo em 60 BPM.','Onde está o Lá na corda Mi?','5ª casa','3ª casa','1ª casa']],
+guitarra:[
+['Conhecendo a guitarra','Os captadores transformam a vibração das cordas em sinal elétrico. Ligue o amplificador com o volume baixo e só depois aumente.','Localize captadores, chave seletora e botões.','O que o captador faz?','Transforma vibração em sinal elétrico','Afina as cordas','Segura a correia'],
+['Cordas e afinação','A afinação padrão é igual à do violão: Mi, Lá, Ré, Sol, Si, Mi. O afinador em Praticar também serve.','Afine uma corda por vez.','A afinação padrão é igual à de qual instrumento?','Violão','Ukulele','Violino','strings'],
+['A palheta','Segure a palheta entre o polegar e o lado do indicador, com a ponta para fora. Alterne para baixo e para cima.','Alterne na 6ª corda em 60 BPM.','O que é palhetada alternada?','Alternar para baixo e para cima','Tocar só para baixo','Trocar de palheta'],
+['Abafamento','Encoste de leve a lateral da mão direita nas cordas, perto da ponte, para um som curto e encorpado.','Compare o som solto com o abafado.','Onde a mão encosta?','Perto da ponte','Nas tarraxas','No meio do braço'],
+['Primeiro power chord','O power chord usa a fundamental e a quinta (cinco notas da escala acima, contando a primeira). O Mi 5 toca só as cordas indicadas.','Toque sem deixar as outras cordas soarem.','Que notas formam o power chord?','Fundamental e quinta','Só a terça','Todas as seis cordas','Mi 5'],
+['Power chord móvel','O mesmo desenho pode deslizar pelo braço. Começando na 3ª casa da 6ª corda, vira Sol 5.','Alterne Mi 5 e Sol 5.','Em que casa começa o Sol 5 na 6ª corda?','Terceira','Primeira','Sétima','Sol 5']]};
+const LV=['Iniciante absoluto','Iniciante absoluto','Iniciante absoluto','Iniciante absoluto','Iniciante','Iniciante','Iniciante','Intermediário','Intermediário','Intermediário','Avançado','Avançado'];
+const INS={violao:'Violão',piano:'Piano',ukulele:'Ukulele',baixo:'Baixo',guitarra:'Guitarra'};
+const count=i=>S.done.filter(d=>d.startsWith(i)).length;
+const next=i=>L[i].findIndex((_,n)=>!S.done.includes(i+n));
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const chips=(items,cur,fn,el)=>items.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.className=k===cur?'sel':'';b.onclick=()=>fn(k);el.append(b)});
+const insPick=()=>chips(Object.entries(INS),S.ins,k=>{S.ins=k;save();render()},$('ins'));
+
+let timers=[],mic=null,view='inicio',room=null;
+function stop(){timers.forEach(t=>{clearInterval(t);clearTimeout(t)});timers=[];if(mic){mic.getTracks().forEach(t=>t.stop());mic=null}}
+const every=(f,ms)=>{const t=setInterval(f,ms);timers.push(t);return t};
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+
+const achievements=()=>[['🎵 Primeira aula',S.done.length>0],['🎸 Fundamentos do violão',[0,1,2,3].every(n=>S.done.includes('violao'+n))],['🎹 Fundamentos do piano',[0,1,2,3].every(n=>S.done.includes('piano'+n))],['🎯 10 acertos seguidos',Object.entries(S.rec).some(([k,v])=>k.startsWith('s:')&&v>=10)],['📅 7 dias de prática',S.days.length>=7],['⏱ 1 hora praticada',S.sec>=3600],['🏅 500 XP',S.xp>=500]];
+const level=()=>Math.floor(S.xp/100)+1;
+
+const V={
+inicio(){
+  const n=next(S.ins),g=S.day===today()?S.dayN:0;
+  app.innerHTML=`<div class="row" style="justify-content:space-between"><h1>Primeira Nota</h1><button id="th" aria-label="Alternar tema">◐</button></div>
+  <p>Aprenda do zero, um passo de cada vez.</p><div class="row" id="ins"></div>
+  <div class="box"><b>Nível ${level()}</b> com ${S.xp} XP<progress max="100" value="${S.xp%100}"></progress>${INS[S.ins]}: ${count(S.ins)} de ${L[S.ins].length} aulas</div>
+  <button class="sel" id="cont">${n<0?'Rever as aulas':'Continuar: '+L[S.ins][n][0]}</button>
+  <h2>Desafio de hoje</h2><div class="box">Faça 15 acertos ou exercícios e ganhe 30 XP extras.<progress max="15" value="${g}"></progress>${Math.min(g,15)} de 15</div><button id="pl">Ir para os jogos</button>`;
+  insPick();$('cont').onclick=()=>n<0?go('aprender'):lesson(n);$('pl').onclick=()=>go('jogar');
+  $('th').onclick=()=>{const dark=S.theme?S.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;S.theme=dark?'light':'dark';theme();save()};
+},
+aprender(){
+  app.innerHTML=`<h1>Aprender</h1><div class="row" id="ins"></div><button id="hi">📜 História e curiosidades</button><div id="ls" class="list"></div>`;insPick();$('hi').onclick=()=>historia();
+  L[S.ins].forEach((l,n)=>{
+    if(LV[n]!==LV[n-1])$('ls').insertAdjacentHTML('beforeend',`<h2>${LV[n]}</h2>`);
+    const b=document.createElement('button'),d=S.done.includes(S.ins+n);
+    b.disabled=n>0&&!d&&!S.done.includes(S.ins+(n-1));
+    b.textContent=`${d?'✅':b.disabled?'🔒':'▶'} ${n+1}. ${l[0]}`;b.onclick=()=>lesson(n);$('ls').append(b);
+  });
+},
+jogar(){
+  app.innerHTML=`<h1>Jogar</h1><div class="row" id="gm"></div><div class="row" id="df"></div><div id="board"></div>`;
+  chips(GAMES,game,k=>{game=k;go('jogar')},$('gm'));
+  chips([[5,'Fácil'],[7,'Médio'],[12,'Difícil']],diff,k=>{diff=k;go('jogar')},$('df'));startScreen();
+},
+praticar(){
+  if(!room){
+    app.innerHTML=`<h1>Praticar</h1><p>Escolha um instrumento.</p><div id="gal" style="display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr))"></div>`;
+    Object.keys(INS).forEach(i=>{const x=document.createElement('button');x.innerHTML=art(i)+INS[i];x.onclick=()=>{room=i;render();scrollTo(0,0)};$('gal').append(x)});return;
+  }
+  const r=room,tune={violao:open,guitarra:open,ukulele:[67,60,64,69],baixo:[40,45,50,55]}[r];
+  const chords={violao:Object.keys(C).slice(0,8),guitarra:['Mi 5','Sol 5',...Object.keys(C).slice(0,8)],ukulele:Object.keys(C).filter(n=>n.startsWith('Uku'))}[r]||[];
+  const mike=r==='violao'||r==='guitarra';
+  app.innerHTML=`<button id="bk">← Instrumentos</button><h1>${INS[r]}</h1>
+  ${tune?`<div class="box"><h2>Braço virtual</h2><p>Toque numa casa para ouvir. Colunas são cordas (grossa à esquerda no violão); 0 é corda solta.${r==='baixo'?' O som está uma oitava acima.':''}</p><div class="row" id="cl"></div><div id="neck" style="display:grid;gap:3px;grid-template-columns:repeat(${tune.length},1fr)"></div><div class="row"><button id="dn">Batida ↓</button><button id="up">Batida ↑</button><button id="clr">Soltar cordas</button></div></div>
+  <div class="box"><h2>Treino de afinação</h2><p>A corda está desafinada. Compare de ouvido e ajuste até ficar igual.</p><p class="msg" id="af" aria-live="polite"></p><div class="row"><button id="ref">Ouvir a certa</button><button id="mine">Ouvir a minha</button><button id="dw">Afrouxar</button><button id="tt">Apertar</button><button class="sel" id="ck">Conferir</button><button id="nw">Outra corda</button></div></div>`
+  :`<div class="box"><h2>Teclado</h2><div class="row"><button id="o1">Grave</button><button id="o2">Médio</button><button id="o3">Agudo</button><button id="song">Acompanhar Ode à Alegria</button></div><p class="msg" id="sg" aria-live="polite"></p><div id="kb"></div></div>`}
+  ${mike?`<div class="box"><h2>Afinador para o instrumento real</h2><p class="msg" id="tn">Toque uma corda por vez, em lugar silencioso.</p><button id="mic">Ligar microfone</button></div>`:''}
+  ${chords.length?`<div class="box"><h2>Troca de acordes</h2><p>Alterne <select id="a"></select> e <select id="b"></select> a cada 4 tempos.</p><button id="sw">Iniciar troca</button><p class="msg" id="swm" aria-live="polite"></p><div id="dg"></div></div>`:''}
+  <div class="box"><h2>Metrônomo</h2><label><span id="bv">60</span> BPM<input id="bpm" type="range" min="40" max="208" value="60" style="width:100%"></label><button id="met">Iniciar</button></div>
+  <div class="box"><h2>Cronômetro de prática</h2><p class="msg" id="clk">00:00</p><button id="tm">Começar</button></div>`;
+  $('bk').onclick=()=>{room=null;render()};
+  const bpm=()=>+$('bpm').value;let m,sw,tm;
+  const off=(t,id,txt)=>{clearInterval(t);$(id).textContent=txt};
+  $('bpm').oninput=()=>{$('bv').textContent=bpm();if(m){off(m,'met','Iniciar');m=0;$('met').click()}};
+  $('met').onclick=()=>{if(m){off(m,'met','Iniciar');m=0;return}let i=0;const tick=()=>play(i++%4?76:88,0,.08);tick();m=every(tick,60000/bpm());$('met').textContent='Parar'};
+  $('tm').onclick=()=>{if(tm){off(tm,'tm','Começar');tm=0;return}let s=0,last=Date.now();tm=every(()=>{const d=Math.round((Date.now()-last)/1000);if(!d)return;last+=d*1000;s+=d;S.sec+=d;if(!S.days.includes(today()))S.days.push(today());save();$('clk').textContent=new Date(s*1000).toISOString().slice(14,19)},1000);$('tm').textContent='Pausar'};
+  if(tune){
+    let pos=tune.map(()=>0);const cells=[];
+    const paint=()=>cells.forEach(([x,i,f])=>x.className=pos[i]===f?'sel':'');
+    const set=p=>{pos=p;paint()};
+    for(let f=0;f<=5;f++)tune.forEach((n,i)=>{const x=document.createElement('button');x.textContent=`${f} ${N[(n+f)%12]}`;x.style.padding='.5rem 0';x.onclick=()=>{pos[i]=f;paint();play(n+f)};cells.push([x,i,f]);$('neck').append(x)});
+    const hit=up=>{const l=tune.map((n,i)=>pos[i]<0?null:n+pos[i]).filter(v=>v!==null);if(up)l.reverse();l.forEach((v,i)=>play(v,i*.04,1.6))};
+    $('dn').onclick=()=>hit(false);$('up').onclick=()=>hit(true);$('clr').onclick=()=>set(tune.map(()=>0));
+    chords.forEach(n=>{const x=document.createElement('button');x.textContent=n;x.onclick=()=>{set([...C[n][0]].map(v=>v==='x'?-1:+v));strum(n)};$('cl').append(x)});paint();
+    let k=0,err=0,done=false;
+    const fresh=()=>{k=Math.random()*tune.length|0;err=(Math.random()<.5?-1:1)*(2+(Math.random()*4|0));done=false;$('af').className='msg';$('af').textContent=`Corda ${tune.length-k}ª (${N[tune[k]%12]})`};
+    const mine=()=>play(tune[k]+err/10,0,1.5);
+    $('ref').onclick=()=>play(tune[k],0,1.5);$('mine').onclick=mine;$('nw').onclick=fresh;
+    $('dw').onclick=()=>{err--;mine()};$('tt').onclick=()=>{err++;mine()};
+    $('ck').onclick=()=>{$('af').className='msg '+(err?'no':'ok');$('af').textContent=err?(err<0?'Ainda está grave. Aperte um pouco.':'Ainda está aguda. Afrouxe um pouco.'):'Afinada!';if(!err&&!done){done=true;act(5)}};
+    fresh();
+  }else{
+    let keys=piano($('kb'),null,60),step=-1;const ode=[64,64,65,67,67,65,64,62,60,60,62,64,64,62,62];
+    const light=()=>{Object.values(keys).forEach(x=>x.classList.remove('on'));if(step>=0){keys[ode[step]].classList.add('on');$('sg').textContent=`${step+1} de ${ode.length}: toque ${N[ode[step]%12]}`}};
+    const press=n=>{if(step<0||n!==ode[step])return;if(++step===ode.length){step=-1;act(10);$('sg').textContent='Você tocou o trecho inteiro!'}setTimeout(light,380)};
+    [48,60,72].forEach((base,i)=>$('o'+(i+1)).onclick=()=>{step=-1;$('sg').textContent='';keys=piano($('kb'),null,base)});
+    $('song').onclick=()=>{step=0;keys=piano($('kb'),press,60);light()};
+  }
+  if(mike)$('mic').onclick=tuner;
+  if(chords.length){
+    chords.forEach(n=>{$('a').add(new Option(n));$('b').add(new Option(n))});$('b').selectedIndex=1;
+    $('sw').onclick=()=>{if(sw){off(sw,'sw','Iniciar troca');sw=0;return}let i=0;const tick=()=>{const n=$(i%8<4?'a':'b').value,t=i%4;if(!t){$('dg').innerHTML=diagram(n);strum(n);if(i)act(1)}else play(76,0,.08);$('swm').textContent=`${n}: tempo ${t+1}`;i++};tick();sw=every(tick,60000/bpm());$('sw').textContent='Parar'};
+  }
+},
+progresso(){
+  const names=Object.fromEntries(GAMES);
+  app.innerHTML=`<h1>Meu progresso</h1><div class="box">Nível ${level()}, ${S.xp} XP<br>${S.days.length} dias de prática, ${Math.floor(S.sec/60)} minutos cronometrados<br>${S.ex} acertos, exercícios e aulas</div>
+  ${Object.keys(INS).map(i=>`<p>${INS[i]}: ${count(i)}/${L[i].length}<progress max="${L[i].length}" value="${count(i)}"></progress></p>`).join('')}
+  <h2>Recordes</h2><div class="box">${Object.entries(S.rec).map(([k,v])=>{const[t,g,d]=k.split(':');return g?`${names[g]} (${{5:'fácil',7:'médio',12:'difícil'}[d]}): ${v} ${t==='s'?'seguidos':'pontos'}`:`Jogo anterior: ${v} seguidos`}).join('<br>')||'Jogue uma partida para registrar o primeiro.'}</div>
+  <h2>Conquistas</h2>${achievements().map(([t,ok])=>`<div class="box" style="opacity:${ok?1:.45}">${ok?'':'🔒 '}${t}</div>`).join('')}`;
+  app.insertAdjacentHTML('beforeend',`<h2>Recomeçar</h2><button id="rz">Zerar progresso</button><div class="box" id="cf" hidden><p>Apagar aulas, XP, recordes e dias de prática? Não dá para desfazer.</p><div class="row"><button id="sim">Sim, apagar tudo</button><button id="nao">Cancelar</button></div></div>`);
+  $('rz').onclick=()=>{$('cf').hidden=false;$('cf').scrollIntoView({block:'center'})};$('nao').onclick=()=>$('cf').hidden=true;
+  $('sim').onclick=()=>{S={ins:S.ins,done:[],xp:0,rec:{},days:[],ex:0,sec:0,theme:S.theme,day:'',dayN:0};try{localStorage.removeItem('best')}catch(e){}save();go('progresso')};
+}};
+
+const H={violao:[[['De onde veio','O violão descende de instrumentos de cordas dedilhadas que circularam pela Europa durante séculos, parentes do alaúde e de outros. A Espanha teve papel central na sua história.'],['O formato atual','No século XIX, o construtor espanhol Antonio de Torres (1817–1892) definiu o desenho do violão clássico moderno, com corpo maior e mais volume.'],['No Brasil','O violão está no coração do choro, do samba e da bossa nova. Heitor Villa-Lobos escreveu obras importantes para ele.'],['Curiosidade','As cordas agudas eram feitas de tripa animal. O náilon passou a ser usado na década de 1940.']],'https://www.metmuseum.org/en/essays/the-spanish-guitar'],
+piano:[[['A invenção','Por volta de 1700, em Florença, Bartolomeo Cristofori criou o primeiro piano. Diferente do cravo, ele permitia tocar mais fraco ou mais forte conforme o toque.'],['O nome','Piano e forte significam suave e forte em italiano. Daí vem pianoforte, que virou simplesmente piano.'],['Como soa','Ao apertar uma tecla, um martelo bate nas cordas. Por isso o piano é um instrumento de cordas e teclado.'],['Curiosidade','O piano de Cristofori de 1720 tem 54 teclas. Os atuais costumam ter 88.'],['No Brasil','Chiquinha Gonzaga e Ernesto Nazareth compuseram músicas para piano que são tocadas até hoje.']],'https://www.metmuseum.org/essays/the-piano-the-pianofortes-of-bartolomeo-cristofori-1655-1731'],
+guitarra:[[['Origem','As primeiras guitarras elétricas surgiram na década de 1930, para o instrumento ser ouvido em meio às bandas.'],['Como soa','Captadores transformam a vibração das cordas em sinal elétrico, que vai para o amplificador.'],['Curiosidade','Os modelos de corpo maciço ficaram populares nos anos 1950 e marcaram o rock.']]],
+baixo:[[['Origem','O baixo elétrico se popularizou em 1951, com o Precision Bass de Leo Fender.'],['Como soa','Tem, em geral, quatro cordas: Mi, Lá, Ré e Sol, e faz a base grave da música.'],['Curiosidade','Os trastes ajudaram os músicos a tocar mais afinado que no grande contrabaixo acústico.']]],
+bateria:[[['Origem','A bateria tomou forma nos Estados Unidos, no começo do século XX, reunindo tambores e pratos.'],['A grande ideia','O pedal de bumbo permitiu que uma só pessoa tocasse o que antes exigia várias.'],['Curiosidade','Ela cresceu junto com o jazz.']]],
+ukulele:[[['Origem','Nasceu no Havaí no fim do século XIX, a partir de pequenas violas levadas por imigrantes portugueses da Ilha da Madeira.'],['Como soa','Tem quatro cordas, normalmente Sol, Dó, Mi e Lá.'],['Curiosidade','O nome é havaiano e costuma ser traduzido como “pulga saltitante”.']]],
+violino:[[['Origem','Surgiu no norte da Itália no século XVI.'],['Como soa','O arco, com crina de cavalo, faz vibrar as quatro cordas: Sol, Ré, Lá e Mi.'],['Curiosidade','Os violinos de Antonio Stradivari estão entre os mais famosos do mundo.']]],
+flauta:[[['Origem','É um dos instrumentos mais antigos: há flautas de osso com mais de 35 mil anos.'],['A flauta moderna','No século XIX, Theobald Boehm criou o sistema de chaves usado na flauta transversal atual.'],['No Brasil','Pixinguinha, mestre do choro, foi um grande flautista.']]],
+sax:[[['Origem','Foi criado pelo belga Adolphe Sax e patenteado em Paris em 1846.'],['Curiosidade','É feito de metal, mas pertence às madeiras, porque o som nasce de uma palheta.'],['Onde brilha','Tornou-se um símbolo do jazz.']]]};
+const HN={violao:'Violão',piano:'Piano',guitarra:'Guitarra',baixo:'Baixo',bateria:'Bateria',ukulele:'Ukulele',violino:'Violino',flauta:'Flauta',sax:'Saxofone'};
+const acg='M40 34C28 34 27 44 31 49C21 56 24 74 40 74S59 56 49 49C53 44 52 34 40 34ZM40 34V8M36 8h8M34 66h12M40 49a5 5 0 1 0 .1 0';
+const ART={violao:acg,ukulele:'M40 42c-9 0-10 8-7 11-7 5-5 19 7 19s14-14 7-19c3-3 2-11-7-11ZM40 42V22M35 22h10V14H35ZM35 66h10M40 52a4 4 0 1 0 .1 0',
+guitarra:'M36 40L24 34Q22 48 30 54Q20 74 40 74T52 56Q62 48 56 40L46 46V8h-8v38M32 58h16M32 64h16',
+baixo:'M37 46L22 36Q24 50 30 56Q22 76 42 75T54 58L56 46L44 52V4h-6v48M32 62h16M46 8h5M46 14h5',
+piano:'M10 24h60v34H10ZM20 24v34M30 24v34M40 24v34M50 24v34M60 24v34M18 24v20h5V24M28 24v20h5V24M48 24v20h5V24M58 24v20h5V24',
+bateria:'M40 40a17 17 0 1 0 .1 0M28 68l-5 8M52 68l5 8M8 24h22M19 24v50M50 22h22M61 22v52M29 30h22v10',
+violino:'M40 30c-10 0-13 9-7 17c-2 3-2 5 0 8c-9 9-4 21 7 21s16-12 7-21c2-3 2-5 0-8c6-8 3-17-7-17ZM40 30V10M37 7a3 3 0 1 0 6 0M34 66h12M64 12L58 74',
+flauta:'M10 64L66 8l6 6-56 56ZM30 50h.1M38 42h.1M46 34h.1M54 26h.1',
+sax:'M28 8h10l8 8v42q0 16-16 16T14 56l-4-8h18l-2 8q0 6 5 6t5-6V20l-4-6H28M46 26h5M46 36h5M46 46h5'};
+const art=k=>`<svg viewBox="0 0 80 80" style="width:6rem;fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round" aria-hidden="true"><path d="${ART[k]}"/></svg>`;
+function historia(k){
+  stop();scrollTo(0,0);
+  if(!k){app.innerHTML=`<button id="bk">← Aulas</button><h1>História e curiosidades</h1><p>Escolha um instrumento.</p><div id="gal" style="display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr))"></div>`;
+    $('bk').onclick=()=>go('aprender');Object.keys(HN).forEach(i=>{const b=document.createElement('button');b.innerHTML=art(i)+HN[i];b.onclick=()=>historia(i);$('gal').append(b)});return}
+  const[items,url]=H[k];
+  app.innerHTML=`<button id="bk">← Instrumentos</button><h1>${HN[k]}</h1>${art(k)}${items.map(([t,x])=>`<div class="box"><h2 style="margin-top:0">${t}</h2>${x}</div>`).join('')}${url?`<p><a href="${url}" target="_blank" rel="noopener" style="color:inherit">Saiba mais no museu Met (em inglês)</a></p>`:''}`;
+  $('bk').onclick=()=>historia();
+}
+
+function lesson(n){
+  stop();const i=S.ins,[t,text,ex,q,...rest]=L[i][n],opts=rest.slice(0,3),art=rest[3];
+  app.innerHTML=`<button id="bk">← Aulas</button><h1>${t}</h1><div id="les"><p>${text}</p><div id="art"></div><div class="box"><b>Exercício:</b> ${ex}</div><button class="sel" id="qz">Fazer o teste</button></div><div id="tst" hidden><h2>${q}</h2><div class="list" id="op"></div><p class="msg" id="fb" aria-live="polite"></p><button id="re">Reler a explicação</button></div>`;
+  const test=on=>{$('les').hidden=on;$('tst').hidden=!on;scrollTo(0,0)};$('qz').onclick=()=>test(true);$('re').onclick=()=>test(false);
+  $('bk').onclick=()=>go('aprender');
+  if(C[art]){$('art').innerHTML=diagram(art)+'<button>Ouvir</button>';$('art').lastChild.onclick=()=>strum(art)}
+  else if(art==='staff'){$('art').innerHTML=staff+'<div></div>';piano($('art').lastChild)}
+  else if(art==='keys')piano($('art'));
+  else if(art==='strings'||Array.isArray(art))(art==='strings'?open:art).forEach((m,s,a)=>{const b=document.createElement('button');b.textContent=`${a.length-s}ª ${N[m%12]}`;b.onclick=()=>play(m,0,2.5);$('art').append(b)});
+  shuffle([...opts]).forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>{
+    const ok=o===opts[0];$('fb').className='msg '+(ok?'ok':'no');
+    if(!ok){$('fb').textContent='Ainda não. Toque em “Reler a explicação” e tente outra vez.';return}
+    $('fb').textContent='Certo! Aula concluída. Faça o exercício antes de avançar.';
+    [...$('op').children].forEach(x=>x.disabled=true);
+    if(!S.done.includes(i+n)){S.done.push(i+n);act(20)}
+    const nx=document.createElement('button');nx.textContent=n<L[i].length-1?'Próxima aula':'Ver aulas';nx.onclick=()=>n<L[i].length-1?lesson(n+1):go('aprender');app.append(nx);
+  };$('op').append(b)});
+  scrollTo(0,0);
+}
+
+/* jogos */
+const GAMES=[['nome','Identificar notas'],['tecla','Achar a tecla'],['ouvido','De ouvido'],['memoria','Memória'],['acorde','Acordes'],['rapido','Velocidade 60s'],['preciso','Precisão 10']];
+const HOW={nome:'Uma tecla acende. Escolha o nome dela.',tecla:'Leia o nome e toque a tecla.',ouvido:'Ouça a nota e escolha o nome. Use o Dó como referência.',memoria:'Veja a sequência e repita no teclado. Ela cresce a cada acerto.',acorde:'Olhe o diagrama e diga qual é o acorde.',rapido:'Identifique quantas teclas conseguir em 60 segundos.',preciso:'Dez teclas, sem pressa. Acerte o máximo.'};
+let game='nome',diff=7;
+function startScreen(){$('board').innerHTML=`<p>${HOW[game]}</p><button class="sel" id="go">Começar</button>`;$('go').onclick=run}
+function run(){
+  stop();audio();
+  $('board').innerHTML=`<p id="sc"></p><p class="msg" id="fb" aria-live="polite"></p><div id="q"></div><div id="kb"></div><div class="row" id="an"></div><div class="row" id="ex"></div>`;
+  const pool=[0,2,4,5,7,9,11,1,3,6,8,10].slice(0,diff).map(x=>60+x);
+  let pts=0,streak=0,round=0,target,seq=[],pos=0,lock=false,left=60,keys;
+  const hud=()=>$('sc').textContent=`Pontos: ${pts} | Sequência: ${streak}${game==='rapido'?' | '+left+'s':''}${game==='preciso'?` | ${Math.min(round,10)}/10`:''}`;
+  const rec=(t,v)=>{const k=`${t}:${game}:${diff}`;if(v>(S.rec[k]||0)){S.rec[k]=v;save()}};
+  const end=()=>{stop();$('board').innerHTML=`<h2>Fim: ${pts} pontos</h2><p>${game==='preciso'?pts*10+'% de precisão. ':''}Recorde: ${S.rec['p:'+game+':'+diff]||0}</p><button class="sel" id="go">Jogar de novo</button>`;$('go').onclick=run};
+  const mark=(ok,why)=>{
+    if(ok){pts++;streak++;act(2);rec('p',pts);rec('s',streak)}else streak=0;
+    $('fb').className='msg '+(ok?'ok':'no');$('fb').textContent=(ok?'Acertou! ':'Quase. ')+why;hud();
+  };
+  const tip=n=>{const p=n%12;return p===0?'O Dó fica à esquerda das duas pretas.':p===5?'O Fá fica à esquerda das três pretas.':N[p].includes('♯')?`${N[p]} é a preta logo à direita de ${N[p-1]}.`:`${N[p]} vem logo depois de ${N[(p+10)%12].includes('♯')?N[(p+11)%12]:N[(p+10)%12]}.`};
+  const show=()=>{lock=true;pos=0;seq.forEach((m,i)=>later(()=>{play(m,0,.6);flash(keys[m],450)},600*i+400));later(()=>{lock=false;$('fb').className='msg';$('fb').textContent=`Sua vez: ${seq.length} notas.`},600*seq.length+400)};
+  const ask=()=>{
+    if(game==='preciso'&&round>=10)return end();
+    round++;lock=false;let n;do n=pool[Math.random()*pool.length|0];while(n===target);target=n;hud();$('fb').textContent='';
+    if(game==='nome'||game==='rapido'||game==='preciso'){Object.values(keys).forEach(k=>k.classList.remove('on'));keys[n].classList.add('on')}
+    if(game==='ouvido')play(n);
+    if(game==='tecla')$('q').innerHTML=`<h2>Toque: ${N[n%12]}</h2>`;
+    if(game==='acorde'){const all=Object.keys(C).slice(0,diff===5?4:diff===7?6:8);let c;do c=all[Math.random()*all.length|0];while(c===target);target=c;$('q').innerHTML=diagram(c,false);
+      $('an').innerHTML='';chips(all.map(a=>[a,a]),null,a=>answer(a===c,`É ${c}. Casas da 6ª à 1ª: ${C[c][0]}.`),$('an'));strum(c)}
+    shuffle([...$('an').children]).forEach(b=>$('an').append(b));
+  };
+  const answer=(ok,why)=>{if(lock)return;lock=true;mark(ok,why);later(ask,game==='rapido'?800:ok?1800:2800)};
+  if(game!=='acorde'){
+    keys=piano($('kb'),m=>{
+      if(lock)return;
+      if(game==='tecla')answer(m%12===target%12,m%12===target%12?'':tip(target));
+      if(game==='memoria'){
+        if(m!==seq[pos]){lock=true;mark(false,`A nota ${pos+1} era ${N[seq[pos]%12]}. Ouça de novo.`);later(show,2000)}
+        else if(++pos===seq.length){mark(true,'Sequência completa.');seq.push(pool[Math.random()*pool.length|0]);lock=true;later(show,1200)}
+      }
+    });
+    if(game==='tecla')Object.values(keys).forEach((k,i)=>{if(i||diff!==5)k.textContent=''});
+    if(game!=='tecla'&&game!=='memoria'){
+      if(game!=='ouvido')Object.values(keys).forEach(k=>{k.textContent='';k.disabled=true;k.style.opacity=1});
+      else $('kb').hidden=true;
+      chips(pool.map(m=>[m,N[m%12]]),null,m=>answer(m===target,`Era ${N[target%12]}. ${tip(target)}`),$('an'));
+    }
+  }
+  if(game==='ouvido'){chips([['r','Ouvir de novo'],['d','Ouvir o Dó']],null,k=>play(k==='r'?target:60),$('ex'))}
+  if(game==='rapido')every(()=>{left--;hud();if(left<=0)end()},1000);
+  if(game==='memoria'){seq=[pool[0],pool[2]];hud();show()}else ask();
+}
+
+/* afinador por autocorrelação */
+async function tuner(){
+  const out=$('tn'),btn=$('mic');
+  if(mic){mic.getTracks().forEach(t=>t.stop());mic=null;btn.textContent='Ligar microfone';return}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(view!=='praticar'){stream.getTracks().forEach(t=>t.stop());return}
+    mic=stream;const c=audio(),an=c.createAnalyser();an.fftSize=4096;c.createMediaStreamSource(stream).connect(an);
+    const buf=new Float32Array(4096);btn.textContent='Desligar microfone';
+    const t=every(()=>{
+      if(!mic)return clearInterval(t);
+      an.getFloatTimeDomainData(buf);
+      if(Math.sqrt(buf.reduce((a,v)=>a+v*v,0)/4096)<.01){out.textContent='Toque uma corda…';return}
+      const min=c.sampleRate/400|0,max=c.sampleRate/70|0,r=[];
+      for(let lag=min;lag<=max;lag++){let x=0,a=0,b=0;for(let i=0;i<2048;i++){const p=buf[i],q=buf[i+lag];x+=p*q;a+=p*p;b+=q*q}r.push(x/Math.sqrt(a*b||1))}
+      const top=Math.max(...r);let k=r.findIndex(v=>v>.9*top);while(r[k+1]>r[k])k++;
+      if(top<.8||k<1||k>=r.length-1)return;
+      const d=(r[k-1]-r[k+1])/(2*(r[k-1]-2*r[k]+r[k+1])||1),hz=c.sampleRate/(min+k+d);
+      const m=69+12*Math.log2(hz/440),s=open.reduce((a,v)=>Math.abs(v-m)<Math.abs(a-m)?v:a),cents=Math.round((m-s)*100);
+      out.textContent=`${6-open.indexOf(s)}ª corda (${N[s%12]}): ${hz.toFixed(1)} Hz. ${Math.abs(cents)<=5?'Afinada ✅':cents<0?'Grave, aperte devagar ↑':'Agudo, afrouxe ↓'}`;
+    },150);
+  }catch(e){out.textContent='Não consegui usar o microfone. Confira a permissão ou abra o arquivo baixado no navegador. Os sons de referência abaixo continuam funcionando.'}
+}
+
+const app=$('app');
+const NAV=[['inicio','🏠','Início'],['aprender','📖','Aprender'],['jogar','🎮','Jogar'],['praticar','🎸','Praticar'],['progresso','📈','Progresso']];
+function render(){
+  stop();app.style.animation='none';void app.offsetWidth;app.style.animation='';
+  V[view]();
+  $('nav').innerHTML='';NAV.forEach(([k,i,t])=>{const b=document.createElement('button');b.innerHTML=`<b>${i}</b>${t}`;b.className=k===view?'sel':'';b.onclick=()=>{room=null;go(k)};$('nav').append(b)});
+}
+function go(v){view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
+const theme=()=>{if(S.theme)document.documentElement.dataset.theme=S.theme};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]){view=h;render()}});
+theme();view=V[location.hash.slice(1)]?location.hash.slice(1):'inicio';render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
